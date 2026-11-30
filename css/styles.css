@@ -1,0 +1,480 @@
+/* ============================================================
+   mcStudio — in-game GUI style
+   Everything is built on a 3px "GUI pixel" (--g).
+   ============================================================ */
+
+@font-face {
+  font-family: 'Monocraft';
+  src: url('../assets/fonts/Monocraft.ttf') format('truetype');
+}
+
+:root {
+  --g: 3px;
+
+  /* GUI panel greys */
+  --gui: #c6c6c6;
+  --gui-light: #ffffff;
+  --gui-dark: #555555;
+  --gui-edge: #000000;
+
+  /* Slots */
+  --slot: #8b8b8b;
+  --slot-dark: #373737;
+  --slot-light: #ffffff;
+
+  /* Text */
+  --label: #404040;            /* dark text on grey panels */
+  --text: #ffffff;
+  --text-shadow: #3f3f3f;      /* the game's 25% shadow look */
+  --text-muted: #a8a8a8;
+  --yellow: #ffff55;
+  --green: #55ff55;
+  --aqua: #55ffff;
+
+  /* Buttons */
+  --btn: #727272;
+  --btn-hi: #a5a5a5;
+  --btn-lo: #464646;
+  --btn-hover: #7e86b8;
+  --btn-hover-hi: #a9b1e6;
+  --btn-hover-lo: #4c537e;
+
+  --font: 'Monocraft', monospace;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  font-family: var(--font);
+  font-size: 16px;
+  color: var(--text);
+  background-color: #1d1c22;
+  user-select: none;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  /* tiled background generated at startup (see renderer.js) */
+  background-image: var(--bg-tile, none);
+  background-size: 128px 128px;
+  image-rendering: pixelated;
+}
+
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; }
+.px-icon { image-rendering: pixelated; display: block; }
+
+/* Game-style text: hard 1-GUI-pixel shadow */
+.text-shadow, .btn, .titlebar-name, .h1, .h2, .tooltip {
+  text-shadow: var(--g) var(--g) 0 var(--text-shadow);
+}
+.text-label { color: var(--label); }
+
+/* ---------- Title bar ---------- */
+.titlebar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding-left: 12px;
+  background: #101014;
+  border-bottom: var(--g) solid #000;
+  flex-shrink: 0;
+}
+.titlebar-home { display: flex; align-items: center; gap: 10px; }
+.titlebar-name { font-size: 16px; }
+.titlebar-crumb { color: var(--text-muted); font-size: 14px; }
+.titlebar-crumb:not(:empty)::before { content: '/ '; }
+
+
+/* ---------- Layout ---------- */
+.layout {
+  flex: 1;
+  display: flex;
+  gap: 18px;
+  padding: 18px;
+  min-height: 0;
+}
+
+/* ---------- GUI panel (beveled grey window) ---------- */
+.gui {
+  position: relative;
+  background: var(--gui);
+  color: var(--label);
+  border: var(--g) solid var(--gui-edge);
+  box-shadow:
+    inset var(--g) var(--g) 0 var(--gui-light),
+    inset calc(var(--g) * -1) calc(var(--g) * -1) 0 var(--gui-dark);
+  /* knock out the outer corner pixels, like the game's windows */
+  clip-path: polygon(
+    var(--g) 0, calc(100% - var(--g)) 0, calc(100% - var(--g)) var(--g), 100% var(--g),
+    100% calc(100% - var(--g)), calc(100% - var(--g)) calc(100% - var(--g)), calc(100% - var(--g)) 100%,
+    var(--g) 100%, var(--g) calc(100% - var(--g)), 0 calc(100% - var(--g)),
+    0 var(--g), var(--g) var(--g)
+  );
+  padding: 18px;
+}
+
+/* Sunken area inside a panel (lists, canvases) */
+.inset {
+  background: var(--slot);
+  box-shadow:
+    inset var(--g) var(--g) 0 var(--slot-dark),
+    inset calc(var(--g) * -1) calc(var(--g) * -1) 0 var(--slot-light);
+  padding: 15px;
+  color: #fff;
+}
+.inset.dark { background: #1e1e1e; box-shadow: inset 0 0 0 var(--g) #a0a0a0; }
+
+/* ---------- Slots ---------- */
+.slot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  background: var(--slot);
+  box-shadow:
+    inset var(--g) var(--g) 0 var(--slot-dark),
+    inset calc(var(--g) * -1) calc(var(--g) * -1) 0 var(--slot-light);
+  cursor: pointer;
+}
+.slot-sm { width: 36px; height: 36px; }
+.slot.empty { cursor: default; }
+.slot.empty:hover::after { content: none; }
+.slot:hover::after,
+.slot.active::after {
+  /* white hover highlight over the slot, like hovering an item */
+  content: '';
+  position: absolute;
+  inset: var(--g);
+  background: rgba(255, 255, 255, 0.45);
+}
+.slot.active { outline: var(--g) solid #fff; outline-offset: 0; }
+.slot .count {
+  position: absolute;
+  right: 4px;
+  bottom: 1px;
+  font-size: 13px;
+  color: var(--yellow);
+  text-shadow: 2px 2px 0 var(--text-shadow);
+}
+
+.slot-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 54px);
+  gap: 0;
+}
+
+/* ---------- Sidebar ---------- */
+.sidebar {
+  width: 252px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+}
+.sidebar-home {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.sidebar-home:hover .text-label { color: #000; }
+.sidebar-label { margin: 6px 0 4px; font-size: 14px; }
+.sidebar-foot { margin-top: auto; padding-top: 12px; }
+.sidebar-foot .btn { width: 100%; }
+
+/* ---------- Buttons ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 0 18px;
+  font-size: 16px;
+  color: #fff;
+  background: var(--btn);
+  border: var(--g) solid #000;
+  box-shadow:
+    inset var(--g) var(--g) 0 var(--btn-hi),
+    inset calc(var(--g) * -1) calc(var(--g) * -2) 0 var(--btn-lo);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn:hover {
+  background: var(--btn-hover);
+  border-color: #fff;
+  box-shadow:
+    inset var(--g) var(--g) 0 var(--btn-hover-hi),
+    inset calc(var(--g) * -1) calc(var(--g) * -2) 0 var(--btn-hover-lo);
+  color: var(--yellow);
+}
+.btn:active { transform: translateY(var(--g)); }
+.btn[disabled] {
+  color: #a0a0a0;
+  background: #2c2c2c;
+  border-color: #000;
+  box-shadow: none;
+  cursor: default;
+  text-shadow: none;
+}
+.btn-sm { min-height: 36px; font-size: 14px; padding: 0 12px; }
+.btn-wide { width: 100%; }
+
+/* ---------- Main area ---------- */
+.main {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.main::-webkit-scrollbar { width: 12px; }
+.main::-webkit-scrollbar-thumb { background: var(--gui); border: var(--g) solid #000; }
+
+.h1 { margin: 0; font-size: 32px; font-weight: normal; color: #fff; }
+.h2 { margin: 0 0 12px; font-size: 18px; font-weight: normal; }
+.gui .h2 { color: var(--label); text-shadow: none; }
+.muted { color: var(--text-muted); }
+
+/* Home header */
+.home-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 6px 4px 0;
+}
+.home-head .h1 { font-size: 40px; }
+.home-head .sub { margin-top: 8px; color: var(--text-muted); text-shadow: 2px 2px 0 #000; }
+.version { color: var(--yellow); font-size: 14px; text-shadow: 2px 2px 0 #3f3f15; }
+
+.home-grid {
+  display: grid;
+  grid-template-columns: minmax(280px, 1fr) minmax(320px, 1.4fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.menu-stack { display: flex; flex-direction: column; gap: 9px; }
+.menu-row { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+
+.empty-list {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 30px 12px;
+  text-align: center;
+  line-height: 1.5;
+}
+
+.tip { display: flex; gap: 14px; align-items: flex-start; line-height: 1.5; font-size: 14px; }
+.tip .slot { flex-shrink: 0; cursor: default; }
+
+/* Tool page */
+.tool-head { display: flex; align-items: center; gap: 14px; }
+.tool-head .slot { cursor: default; }
+.tool-head .h1 { font-size: 26px; color: var(--label); text-shadow: none; }
+.tool-head p { margin: 6px 0 0; font-size: 14px; }
+.tool-head .btn { margin-left: auto; }
+.workspace { min-height: 360px; display: grid; place-items: center; text-align: center; line-height: 1.6; }
+
+/* Settings */
+.setting { display: grid; grid-template-columns: 1fr 260px; gap: 18px; align-items: center; padding: 10px 0; }
+.setting p { margin: 4px 0 0; font-size: 14px; color: #5a5a5a; }
+
+/* ---------- Tooltip (item-style) ---------- */
+.tooltip {
+  position: fixed;
+  z-index: 100;
+  max-width: 300px;
+  padding: 7px 9px 8px;
+  font-size: 16px;
+  line-height: 1.45;
+  color: #fff;
+  pointer-events: none;
+  background: rgba(16, 0, 16, 0.94);
+  border: var(--g) solid rgba(16, 0, 16, 0.94);
+  box-shadow: inset 0 0 0 var(--g) #3c1c78;
+}
+.tooltip .lore { color: #aaaaaa; font-size: 14px; }
+.tooltip .kind { color: var(--aqua); font-size: 14px; }
+
+/* ---------- Utilities ---------- */
+.small { font-size: 14px; }
+.tight { margin-bottom: 4px; }
+.grow { flex: 1; display: flex; flex-direction: column; }
+.grow > .inset { flex: 1; }
+.inline-icon { display: inline-block; }
+.gap-top { margin-top: 14px; }
+
+.inset .muted { color: #ececec; text-shadow: 2px 2px 0 #3f3f3f; }
+
+/* ============================================================
+   Official texture mode (html.mc) — enabled once the user's own
+   copy of the game textures has been downloaded.
+   Sprites are nine-sliced at 3x (one texture pixel = --g).
+   ============================================================ */
+.mc body {
+  background-image:
+    linear-gradient(rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0.62)),
+    var(--bg-tile, none);
+  background-size: auto, 64px 64px;
+}
+
+.mc .gui {
+  background: none;
+  box-shadow: none;
+  clip-path: none;
+  border: calc(var(--g) * 4) solid transparent;
+  border-image: var(--t-panel) 4 fill / calc(var(--g) * 4) stretch;
+  padding: 10px;
+}
+
+.mc .btn {
+  background: none;
+  box-shadow: none;
+  border: calc(var(--g) * 3) solid transparent;
+  border-image: var(--t-button) 3 fill / calc(var(--g) * 3) stretch;
+  color: #fff;
+}
+.mc .btn:hover {
+  border-image-source: var(--t-button-hl);
+  color: #ffffa0;
+}
+.mc .btn[disabled] {
+  border-image-source: var(--t-button-off);
+  color: #a0a0a0;
+}
+
+.mc .slot {
+  background: var(--t-slot) 0 0 / 100% 100% no-repeat;
+  box-shadow: none;
+}
+.mc .slot.active { outline: none; }
+
+.mc .inset:not(.dark) {
+  background: none;
+  box-shadow: none;
+  border: calc(var(--g) * 6) solid transparent;
+  border-image: var(--t-popup) 6 fill / calc(var(--g) * 6) stretch;
+  padding: 6px;
+}
+
+.mc .field {
+  background: none;
+  border: var(--g) solid transparent;
+  border-image: var(--t-field) 1 fill / var(--g) stretch;
+}
+.mc .field:focus { border-image-source: var(--t-field-hl); }
+
+.item-icon { image-rendering: pixelated; display: block; }
+
+/* ---------- Form fields (fallback look) ---------- */
+.field {
+  font: inherit;
+  font-size: 14px;
+  color: #fff;
+  background: #000;
+  border: var(--g) solid #a0a0a0;
+  padding: 6px 8px;
+  outline: none;
+  min-height: 36px;
+}
+.field:focus { border-color: #fff; }
+select.field { cursor: pointer; }
+.field::placeholder { color: #707070; }
+
+/* ---------- First-run texture download ---------- */
+.setup { display: flex; flex-direction: column; gap: 12px; }
+.setup-row { display: flex; align-items: center; gap: 12px; }
+.setup-row .slot { cursor: default; flex-shrink: 0; }
+.setup-row p { margin: 0; line-height: 1.5; }
+.grow-text { flex: 1; }
+.setup-row select { min-width: 200px; }
+.setup-status { min-height: 18px; }
+.err { color: #c02020; }
+.hidden { display: none !important; }
+
+/* XP-bar progress (real sprites in texture mode) */
+.xp {
+  position: relative;
+  height: 15px;
+  background: #222;
+  border: 2px solid #000;
+}
+.xp-fill {
+  position: absolute;
+  inset: 0;
+  background: #80ff20;
+  clip-path: inset(0 calc(100% - var(--pct, 0%)) 0 0);
+}
+.mc .xp { border: none; background: var(--t-xp-bg) 0 0 / 100% 100% no-repeat; }
+.mc .xp-fill { background: var(--t-xp) 0 0 / 100% 100% no-repeat; }
+
+/* ---------- Home: layout with player ---------- */
+.home-grid {
+  grid-template-columns: minmax(260px, 1fr) 280px;
+  grid-template-areas:
+    'start player'
+    'recent player';
+}
+.home-grid .start { grid-area: start; }
+.home-grid .recent { grid-area: recent; }
+.home-grid .player-panel { grid-area: player; }
+
+.player-panel { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.player-stage {
+  position: relative;
+  width: 100%;
+  height: 300px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 50% 60%, #3a3a46, #141418);
+}
+.player-stage canvas { display: block; }
+.player-stage.no-skin::after {
+  content: attr(data-msg);
+  padding: 20px;
+  text-align: center;
+  font-size: 14px;
+  color: #aaa;
+  line-height: 1.5;
+}
+.nametag {
+  padding: 2px 8px;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font-size: 16px;
+}
+.skin-form { display: flex; gap: 8px; width: 100%; }
+.skin-form .field { flex: 1; min-width: 0; }
+.skin-status { min-height: 16px; color: var(--label); text-align: center; }
+.player-stage.no-skin canvas { display: none; }
+
+/* ---------- About ---------- */
+.about p { margin: 0 0 12px; line-height: 1.6; font-size: 14px; }
+.about strong { color: #202020; }
+.about .disclaimer { margin: 16px 0 0; font-size: 12px; color: #5a5a5a; }
+
+/* ---------- Website footer ---------- */
+.site-footer {
+  flex-shrink: 0;
+  padding: 6px 12px;
+  font-size: 12px;
+  text-align: center;
+  color: #9a9a9a;
+  background: #101014;
+  border-top: var(--g) solid #000;
+}
+.site-footer a { color: #cfcfcf; text-decoration: underline; }

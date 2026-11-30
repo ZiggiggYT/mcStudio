@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: https://mc-heads.net; connect-src 'self' https://piston-meta.mojang.com https://piston-data.mojang.com; style-src 'self'; font-src 'self'; script-src 'self'; worker-src 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="mcStudio: a free website for making Minecraft: Java Edition resource packs.">
+  <title>mcStudio</title>
+  <link rel="icon" type="image/png" href="assets/icon.png">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="titlebar">
+    <a class="titlebar-home" href="#/">
+      <span class="titlebar-icon" data-icon="cube" data-size="18"></span>
+      <span class="titlebar-name">mcStudio</span>
+    </a>
+    <span class="titlebar-crumb" id="crumb"></span>
+  </header>
+
+  <div class="layout" id="layout">
+    <!-- Tool "inventory" -->
+    <aside class="gui sidebar">
+      <a class="sidebar-home" href="#/">
+        <span class="slot slot-sm" data-tool-icon="home" data-fallback="pack" data-size="24"></span>
+        <span class="text-label">Home</span>
+      </a>
+      <div id="tool-slots"></div>
+      <div class="sidebar-foot">
+        <a class="btn btn-sm" href="#/settings">Settings</a>
+      </div>
+    </aside>
+
+    <main class="main" id="app"></main>
+  </div>
+
+  <footer class="site-footer">
+    Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft. ·
+    <a href="#/about">About</a>
+  </footer>
+
+  <div class="tooltip" id="tooltip" role="tooltip" hidden></div>
+
+  <!-- 3D player renderer (skinview3d, MIT) -->
+  <script src="vendor/skinview3d/skinview3d.bundle.js"></script>
+  <script type="module" src="js/renderer.js"></script>
+</body>
+</html>
