@@ -2,6 +2,11 @@ import { iconSVG } from './icons.js';
 import { tex, toolIcon, enableTextures, texState, BACKGROUNDS } from './textures.js';
 import { mountPlayer, unmountPlayer, getPlayer, setPlayer, lookupSkin } from './player.js';
 import * as gamefiles from './gamefiles.js';
+import * as newPack from './tools/newpack.js';
+
+// Tools that have a real workspace. Others show a "coming soon" page.
+const TOOLS = { 'new-pack': newPack };
+let activeTool = null;
 
 const VERSION = '0.1.0';
 let swReady = false; // service worker that serves downloaded textures
@@ -287,15 +292,16 @@ const views = {
           <a class="btn btn-sm" href="#/">Done</a>
         </div>
       </section>
+      ${TOOLS[id] ? TOOLS[id].render() : `
       <section class="gui grow">
         <div class="inset dark workspace">
           <div>
             <span data-tool-icon="${item.id}" data-fallback="${item.icon}" data-size="96" class="inline-icon"></span>
-            <div class="text-shadow gap-top">Not built yet</div>
-            <div class="muted small">This is where the ${esc(item.name)} workspace will go.</div>
+            <div class="text-shadow gap-top">Coming soon</div>
+            <div class="muted small">The ${esc(item.name)} is being built. Check back soon!</div>
           </div>
         </div>
-      </section>`;
+      </section>`}`;
   },
 
   about() {
@@ -340,6 +346,8 @@ const views = {
 // ---------- Router ----------
 function route() {
   unmountPlayer();
+  activeTool?.unmount?.();
+  activeTool = null;
   const [, view = '', arg] = location.hash.split('/');
   let html;
   let title = '';
@@ -357,6 +365,10 @@ function route() {
   const fill = document.getElementById('xp-fill');
   if (fill) fill.style.setProperty('--pct', `${download.pct.toFixed(1)}%`);
   layoutInventory();
+  if (view === 'tool' && TOOLS[arg]) {
+    activeTool = TOOLS[arg];
+    activeTool.mount(app);
+  }
   const canvas = document.getElementById('player-canvas');
   if (canvas) mountPlayer(canvas, { compact: !!document.getElementById('inv') });
   if (document.getElementById('ver')) loadVersions();

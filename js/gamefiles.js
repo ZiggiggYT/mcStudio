@@ -7,7 +7,7 @@
 import { listEntries, readEntry } from './zip.js';
 
 const MANIFEST_URL = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
-const ALLOWED_HOSTS = new Set(['piston-meta.mojang.com', 'piston-data.mojang.com']);
+const ALLOWED_HOSTS = new Set(['piston-meta.mojang.com', 'piston-data.mojang.com', 'launcher.mojang.com']);
 const PREFIX = 'assets/minecraft/textures/';
 export const CACHE = 'mcstudio-textures';
 const STATE_KEY = 'mcstudio.textures';
@@ -31,6 +31,28 @@ let manifest = null;
 async function getManifest() {
   manifest ??= await getJSON(MANIFEST_URL);
   return manifest;
+}
+
+/** A version's metadata JSON from Mojang (cached for this page visit). */
+const metaCache = new Map();
+export async function getVersionMeta(id) {
+  if (!metaCache.has(id)) {
+    const m = await getManifest();
+    const entry = m.versions.find((v) => v.id === id);
+    if (!entry) throw new Error(`Unknown version ${id}`);
+    metaCache.set(id, getJSON(entry.url).catch((e) => { metaCache.delete(id); throw e; }));
+  }
+  return metaCache.get(id);
+}
+
+/** Paths of stored textures under a folder, e.g. listTextures('item/') -> ['item/apple.png', ...] */
+export async function listTextures(folder) {
+  const cache = await caches.open(CACHE);
+  const base = textureURL('');
+  return (await cache.keys())
+    .map((r) => r.url.slice(base.length))
+    .filter((p) => p.startsWith(folder) && p.endsWith('.png'))
+    .sort();
 }
 
 export async function listVersions() {
@@ -129,7 +151,7 @@ export function install(version, onProgress = () => {}) {
     if (!entry) throw new Error(`Unknown version ${id}`);
 
     onProgress({ phase: 'meta', done: 0, total: 1 });
-    const meta = await getJSON(entry.url);
+    const meta = await getVersionMeta(id);
     const client = meta.downloads?.client;
     if (!client) throw new Error(`No game file for ${id}`);
 
