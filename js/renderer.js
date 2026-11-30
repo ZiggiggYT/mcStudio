@@ -35,7 +35,39 @@ const SECTIONS = [
   },
 ];
 
-const ALL_ITEMS = SECTIONS.flatMap((s) => s.items.map((i) => ({ ...i, section: s.title })));
+// Longer text for the Features section.
+const LONG = {
+  'new-pack': 'Pick a game version and mcStudio sets up pack.mcmeta with the right pack format, the folder layout and a pack icon, ready to drop into your resourcepacks folder.',
+  'texture-editor': 'Open any block or item texture, paint over it pixel by pixel next to the original, and preview it before saving it into your pack.',
+  'model-editor': 'Change the shape of blocks and items by editing their model JSON, with a live 3D preview.',
+  'sound-builder': 'Replace game sounds with your own and generate sounds.json automatically.',
+  'font-maker': 'Draw your own bitmap font characters and export the font files the game expects.',
+  'pack-icon': 'Make the square pack.png that shows up next to your pack in the resource pack menu.',
+  'pack-converter': 'Move a pack between game versions, renaming files and folders that changed between updates.',
+  'pack-merger': 'Combine several packs into one, choosing which pack wins when two change the same file.',
+  'pack-validator': 'Scan a pack for broken JSON, missing textures and wrong file names before you share it.',
+  'format-updater': 'Set the correct pack_format in pack.mcmeta so the game stops saying your pack is outdated.',
+  'texture-finder': 'Search every texture in a pack or the base game by name and see them all at once.',
+  'open-pack': 'Load a pack folder or .zip from your computer to edit it in mcStudio.',
+};
+
+const ALL_ITEMS = SECTIONS.flatMap((s) => s.items.map((i) => ({ ...i, section: s.title, href: `#/tool/${i.id}` })));
+// Non-tool slots (pages)
+const PAGES = [
+  { id: 'settings', name: 'Settings', icon: 'gear', desc: 'GUI scale, background and textures', section: 'Page', href: '#/settings' },
+  { id: 'about', name: 'About', icon: 'pack', desc: 'How mcStudio works', section: 'Page', href: '#/about' },
+];
+const findEntry = (id) => ALL_ITEMS.find((i) => i.id === id) ?? PAGES.find((p) => p.id === id);
+
+// ---------- Inventory layout (texture pixels of the game's 176x166 inventory) ----------
+const INV_W = 176;
+const MAIN_GRID = [
+  ['new-pack', 'texture-editor', 'model-editor', 'sound-builder', 'font-maker', 'pack-icon', null, null, null],
+  ['pack-converter', 'pack-merger', 'pack-validator', 'format-updater', 'texture-finder', 'open-pack', null, null, null],
+  [null, null, null, null, null, null, null, null, null],
+];
+const HOTBAR = ['new-pack', 'open-pack', 'pack-validator', 'pack-converter', 'texture-editor', null, null, 'settings', 'about'];
+const ARMOR = ['helmet', 'chestplate', 'leggings', 'boots'];
 const app = document.getElementById('app');
 const crumb = document.getElementById('crumb');
 
@@ -65,25 +97,10 @@ function cycleSetting(key) {
 
 function applySettings() {
   const zoom = { Normal: 1, Large: 1.2, Small: 0.85 }[getSetting('scale')];
-  document.getElementById('layout').style.zoom = zoom;
+  app.style.zoom = zoom;
 
   const block = BACKGROUNDS[getSetting('background')];
   document.body.style.setProperty('--bg-tile', texState().ready && block ? `url("${tex(block + '.png')}")` : 'none');
-}
-
-// ---------- Sidebar (tool "inventory") ----------
-function renderSidebar() {
-  const html = SECTIONS.map((s) => `
-    <div class="sidebar-label">${esc(s.title)}</div>
-    <div class="slot-grid">
-      ${s.items.map((i) => `<a class="slot" href="#/tool/${i.id}" data-tool="${i.id}" aria-label="${esc(i.name)}"><span data-tool-icon="${i.id}" data-fallback="${i.icon}" data-size="36"></span></a>`).join('')}
-      ${'<span class="slot empty"></span>'.repeat((4 - (s.items.length % 4)) % 4)}
-    </div>`).join('');
-  const box = document.getElementById('tool-slots');
-  box.innerHTML = html;
-  hydrateIcons(box);
-  hydrateIcons(document.querySelector('.sidebar-home'));
-  hydrateIcons(document.querySelector('.titlebar'));
 }
 
 // ---------- Tooltip ----------
@@ -91,7 +108,8 @@ const tooltip = document.getElementById('tooltip');
 document.addEventListener('mouseover', (e) => {
   const el = e.target.closest('[data-tool]');
   if (!el) { tooltip.hidden = true; return; }
-  const item = ALL_ITEMS.find((i) => i.id === el.dataset.tool);
+  const item = findEntry(el.dataset.tool);
+  if (!item) { tooltip.hidden = true; return; }
   tooltip.innerHTML = `${esc(item.name)}<div class="lore">${esc(item.desc)}</div><div class="kind">${esc(item.section)}</div>`;
   tooltip.hidden = false;
 });
@@ -166,7 +184,7 @@ async function startDownload(version) {
     localStorage.setItem('mcstudio.gameVersion', result.version);
     enableTextures(result.version);
     applySettings();
-    renderSidebar();
+    hydrateIcons(document.querySelector('.titlebar'));
   } catch (e) {
     download.error = e.name === 'QuotaExceededError'
       ? 'Not enough browser storage space for the textures.'
@@ -190,58 +208,69 @@ function onProgress(p) {
 // ---------- Views ----------
 const views = {
   home() {
-    const recent = JSON.parse(localStorage.getItem('mcstudio.recent') ?? '[]');
-    const recentHTML = recent.length
-      ? recent.map((p) => `<div class="tip">${esc(p.name)}</div>`).join('')
-      : `<div class="empty-list">
-           <span data-tool-icon="new-pack" data-fallback="pack" data-size="48"></span>
-           <span>No packs yet</span>
-           <span class="muted small">Packs you create or open will show up here.</span>
-         </div>`;
     const player = getPlayer();
+    const slot = (id, x, y, extra = '') => {
+      const e = id && findEntry(id);
+      if (!e) return `<span class="inv-slot empty ${extra}" data-x="${x}" data-y="${y}"></span>`;
+      return `<a class="inv-slot ${extra}" href="${e.href}" data-tool="${e.id}" data-x="${x}" data-y="${y}" aria-label="${esc(e.name)}">
+        <span data-tool-icon="${e.id}" data-fallback="${e.icon}" data-size="16"></span></a>`;
+    };
+    const slots = [
+      ...ARMOR.map((a, r) => `<span class="inv-slot empty armor armor-${a}" data-x="7" data-y="${7 + r * 18}"></span>`),
+      `<span class="inv-slot empty armor armor-shield" data-x="76" data-y="61"></span>`,
+      ...MAIN_GRID.flatMap((row, r) => row.map((id, c) => slot(id, 7 + c * 18, 83 + r * 18))),
+      ...HOTBAR.map((id, c) => slot(id, 7 + c * 18, 141)),
+    ].join('');
+
+    const featureRow = (item, n) => `
+      <article class="gui feature-row ${n % 2 ? 'flip' : ''}">
+        <span class="slot slot-lg" data-tool-icon="${item.id}" data-fallback="${item.icon}" data-size="64"></span>
+        <div class="feature-text">
+          <h3 class="feature-name">${esc(item.name)}</h3>
+          <p>${esc(LONG[item.id] ?? item.desc)}</p>
+        </div>
+        <a class="btn" href="${item.href}">Open</a>
+      </article>`;
+    let n = 0;
+    const groups = SECTIONS.map((sec) => `
+      <h3 class="group-title">${esc(sec.title)}</h3>
+      ${sec.items.map((i) => featureRow(findEntry(i.id), n++)).join('')}`).join('');
 
     return `
       ${texState().ready ? '' : downloadPanelHTML()}
-      <div class="home-head">
-        <div>
-          <h1 class="h1">mcStudio</h1>
-          <div class="sub">Resource packs and tools for Java Edition</div>
-        </div>
-        <span class="version">v${VERSION}${texState().version ? ` · textures ${esc(texState().version)}` : ''}</span>
-      </div>
-
-      <div class="home-grid">
-        <section class="gui start">
-          <h2 class="h2">Start</h2>
-          <div class="menu-stack">
-            <a class="btn btn-wide" href="#/tool/new-pack">New Resource Pack</a>
-            <a class="btn btn-wide" href="#/tool/open-pack">Open Pack...</a>
-            <div class="menu-row">
-              <a class="btn" href="#/tool/pack-validator">Validate</a>
-              <a class="btn" href="#/tool/pack-converter">Convert</a>
-            </div>
-            <div class="menu-row">
-              <a class="btn" href="#/settings">Settings</a>
-              <a class="btn" href="#/about">About</a>
-            </div>
+      <section class="hero">
+        <div class="inv ${texState().ready ? 'tex' : 'plain'}" id="inv">
+          <div class="inv-player" id="inv-player"><canvas id="player-canvas"></canvas></div>
+          <div class="inv-title">
+            <div class="inv-name">mcStudio</div>
+            <div class="inv-sub">Resource pack studio</div>
           </div>
-        </section>
-
-        <section class="gui player-panel">
-          <div class="nametag" id="nametag">${esc(player.name || 'Steve')}</div>
-          <div class="player-stage inset dark"><canvas id="player-canvas" width="240" height="300"></canvas></div>
+          ${slots}
+        </div>
+        <div class="hero-under">
           <form class="skin-form" id="skin-form">
-            <input class="field" id="username" maxlength="16" placeholder="Username" value="${esc(player.name || '')}" spellcheck="false" autocomplete="off">
+            <span class="nametag" id="nametag">${esc(player.name || 'Steve')}</span>
+            <input class="field" id="username" maxlength="16" placeholder="Your username" value="${esc(player.name || '')}" spellcheck="false" autocomplete="off">
             <button class="btn btn-sm" type="submit">Load skin</button>
           </form>
           <div class="small skin-status" id="skin-status"></div>
-        </section>
+          <a class="scroll-hint" href="#/" data-scroll="features">Scroll for features</a>
+        </div>
+      </section>
 
-        <section class="gui recent">
-          <h2 class="h2">Recent Packs</h2>
-          <div class="inset">${recentHTML}</div>
-        </section>
-      </div>`;
+      <section class="features" id="features">
+        <h2 class="section-title">Features</h2>
+        ${groups}
+        <h3 class="group-title">How the textures work</h3>
+        <div class="gui how">
+          <div class="how-step"><span class="slot" data-tool-icon="pack-converter" data-fallback="convert" data-size="36"></span>
+            <p>Your browser downloads the official game file straight from Mojang.</p></div>
+          <div class="how-step"><span class="slot" data-tool-icon="open-pack" data-fallback="folder" data-size="36"></span>
+            <p>Only the textures are kept, in your browser's storage on this device.</p></div>
+          <div class="how-step"><span class="slot" data-tool-icon="pack-validator" data-fallback="check" data-size="36"></span>
+            <p>This website never hosts any Minecraft files.</p></div>
+        </div>
+      </section>`;
   },
 
   tool(id) {
@@ -327,12 +356,65 @@ function route() {
 
   const fill = document.getElementById('xp-fill');
   if (fill) fill.style.setProperty('--pct', `${download.pct.toFixed(1)}%`);
+  layoutInventory();
   const canvas = document.getElementById('player-canvas');
-  if (canvas) mountPlayer(canvas);
+  if (canvas) mountPlayer(canvas, { compact: !!document.getElementById('inv') });
   if (document.getElementById('ver')) loadVersions();
+  if (pendingScroll) {
+    document.getElementById(pendingScroll)?.scrollIntoView();
+    pendingScroll = null;
+  } else {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+}
+
+// ---------- Inventory sizing ----------
+// Pixel-perfect: the inventory is drawn at a whole-number scale of the
+// game's 176x166 texture, picked to fit the screen.
+let pendingScroll = null;
+
+function fitInventory() {
+  const inv = document.getElementById('inv');
+  if (!inv) return false;
+  const availW = Math.min(app.clientWidth - 36, 1100);
+  // leave room for the top bar, skin box and scroll hint below the inventory
+  const availH = window.innerHeight - 190;
+  const scale = Math.max(2, Math.min(5, Math.floor(availW / INV_W), Math.floor(availH / 166)));
+  const changed = inv.style.getPropertyValue('--s') !== String(scale);
+  inv.style.setProperty('--s', scale);
+  return changed;
+}
+
+function layoutInventory() {
+  const inv = document.getElementById('inv');
+  if (!inv) return;
+  inv.querySelectorAll('[data-x]').forEach((el) => {
+    el.style.setProperty('--x', el.dataset.x);
+    el.style.setProperty('--y', el.dataset.y);
+  });
+  fitInventory();
+}
+
+function remountPlayer() {
+  unmountPlayer();
+  const canvas = document.getElementById('player-canvas');
+  if (canvas) mountPlayer(canvas, { compact: true });
 }
 
 // ---------- Events ----------
+// "Features" links: go home if needed, then scroll to the section.
+document.addEventListener('click', (e) => {
+  const link = e.target.closest('[data-scroll]');
+  if (!link) return;
+  e.preventDefault();
+  const target = link.dataset.scroll;
+  if (document.getElementById(target)) document.getElementById(target).scrollIntoView();
+  else {
+    pendingScroll = target;
+    location.hash = '#/';
+  }
+});
+
 app.addEventListener('click', (e) => {
   const setting = e.target.closest('[data-setting]');
   if (setting) {
@@ -377,9 +459,10 @@ async function boot() {
   } catch {
     swReady = false; // e.g. private browsing: original icons are used
   }
-  renderSidebar();
+  hydrateIcons(document.querySelector('.titlebar'));
   applySettings();
   window.addEventListener('hashchange', route);
+  window.addEventListener('resize', () => { if (fitInventory()) remountPlayer(); });
   route();
 }
 boot();

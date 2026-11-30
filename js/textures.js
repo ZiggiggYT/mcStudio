@@ -22,6 +22,7 @@ export const ITEM_ICONS = {
   'open-pack': 'item/chest_minecart',
   settings: 'item/redstone',
   home: 'item/book',
+  about: 'item/book',
 };
 
 export const BACKGROUNDS = {
@@ -51,6 +52,12 @@ export function enableTextures(version) {
     '--t-field-hl': 'gui/sprites/widget/text_field_highlighted.png',
     '--t-xp-bg': 'gui/sprites/hud/experience_bar_background.png',
     '--t-xp': 'gui/sprites/hud/experience_bar_progress.png',
+    '--t-inventory': 'gui/container/inventory.png',
+    '--t-armor-helmet': 'gui/sprites/container/slot/helmet.png',
+    '--t-armor-chestplate': 'gui/sprites/container/slot/chestplate.png',
+    '--t-armor-leggings': 'gui/sprites/container/slot/leggings.png',
+    '--t-armor-boots': 'gui/sprites/container/slot/boots.png',
+    '--t-armor-shield': 'gui/sprites/container/slot/shield.png',
   };
   for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, `url("${tex(v)}")`);
 }

@@ -49,7 +49,7 @@ export async function lookupSkin(username) {
   return { name: username, skin: url, slim: isSlim(img) };
 }
 
-export function mountPlayer(canvas) {
+export function mountPlayer(canvas, { compact = false } = {}) {
   const sv = window.skinview3d;
   if (!sv) return;
   const p = getPlayer();
@@ -77,8 +77,8 @@ export function mountPlayer(canvas) {
     return;
   }
   viewer.background = null;
-  viewer.fov = 40;
-  viewer.zoom = 0.85;
+  viewer.fov = compact ? 35 : 40;
+  viewer.zoom = compact ? 0.95 : 0.85;
   viewer.autoRotate = true;
   viewer.autoRotateSpeed = 0.6;
   viewer.animation = new sv.WalkingAnimation();
