@@ -41,7 +41,7 @@ export async function listVersions() {
 /** Service worker that serves textures from Cache Storage. */
 export async function ensureServiceWorker() {
   if (!('serviceWorker' in navigator)) throw new Error('This browser does not support service workers.');
-  await navigator.serviceWorker.register('sw.js', { scope: './' });
+  await navigator.serviceWorker.register('sw.js', { scope: './', updateViaCache: 'none' });
   await navigator.serviceWorker.ready;
   if (!navigator.serviceWorker.controller) {
     // First visit: wait for the worker to take control of this page.
